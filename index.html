@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Scoundrel — Solo Card Dungeon</title>
+    <meta
+      name="description"
+      content="A polished, accessible, browser-only implementation of the solo card game Scoundrel."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">Skip to game</a>
+
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🗡️</div>
+        <div class="brand-text">
+          <h1>Scoundrel</h1>
+          <p class="muted">Solo card dungeon</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button
+          id="btnHelp"
+          class="btn btn-ghost"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="helpModal"
+        >
+          Help / Rules
+        </button>
+        <button
+          id="btnDebug"
+          class="btn btn-ghost"
+          type="button"
+          aria-pressed="false"
+          aria-controls="debugPanel"
+        >
+          Debug
+        </button>
+      </div>
+    </header>
+
+    <main id="main" class="app" role="main">
+      <!-- HUD -->
+      <section class="hud" aria-label="Game status">
+        <div class="hud-card">
+          <div class="hud-label">Health</div>
+          <div class="health">
+            <div class="health-row">
+              <div class="health-meter" role="img" aria-label="Health meter">
+                <div id="healthFill" class="health-fill"></div>
+              </div>
+              <div class="health-values">
+                <span id="healthText" class="mono">20</span>
+                <span class="muted">/ 20</span>
+              </div>
+            </div>
+            <div class="hud-sub muted">
+              <span id="stateOutcome" aria-live="polite"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-label">Weapon</div>
+          <div class="weapon">
+            <div class="weapon-main">
+              <div id="weaponValue" class="weapon-value mono">—</div>
+              <div class="weapon-meta">
+                <div class="muted">Equipped</div>
+                <div class="weapon-last">
+                  Last defeated:
+                  <span id="weaponLast" class="mono">—</span>
+                </div>
+              </div>
+            </div>
+            <div class="hud-sub muted" id="weaponHint">
+              Non-increasing rule applies after first defeat.
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-label">Run</div>
+          <div class="run-meta">
+            <div class="kv">
+              <span class="muted">Turn</span>
+              <span id="turnText" class="mono">1</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Deck</span>
+              <span id="deckText" class="mono">44</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Discard</span>
+              <span id="discardText" class="mono">0</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Avoid</span>
+              <span id="avoidState" class="pill mono" aria-live="polite"
+                >Ready</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls -->
+      <section class="controls" aria-label="Game controls">
+        <div class="control-row">
+          <button id="btnNew" class="btn btn-primary" type="button">
+            New Game
+          </button>
+          <button
+            id="btnRestart"
+            class="btn btn-secondary"
+            type="button"
+            title="Restart from the beginning of this run"
+          >
+            Restart
+          </button>
+          <div class="divider" aria-hidden="true"></div>
+          <button id="btnFace" class="btn btn-success" type="button">
+            Face Room
+          </button>
+          <button id="btnAvoid" class="btn btn-warn" type="button">
+            Avoid Room
+          </button>
+        </div>
+
+        <div class="control-hint muted" id="controlHint" aria-live="polite">
+          Choose <strong>Face</strong> or <strong>Avoid</strong>. Avoid cannot
+          be used twice in a row.
+        </div>
+      </section>
+
+      <!-- Room -->
+      <section class="room" aria-label="Room cards">
+        <div class="room-header">
+          <div>
+            <h2>Room</h2>
+            <p class="muted" id="roomSubtitle">
+              Draw up to 4 cards. Choose to face or avoid.
+            </p>
+          </div>
+
+          <div class="room-meta">
+            <div class="room-pill">
+              <span class="muted">Mode</span>
+              <span id="modeText" class="mono">CHOICE</span>
+            </div>
+            <div class="room-pill">
+              <span class="muted">Potions used</span>
+              <span id="potionUsedText" class="mono">0 / 1</span>
+            </div>
+            <div class="room-pill">
+              <span class="muted">Resolved</span>
+              <span id="resolvedText" class="mono">0 / 3</span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="roomGrid"
+          class="room-grid"
+          role="list"
+          aria-label="Cards in the room"
+        >
+          <!-- cards injected -->
+        </div>
+
+        <div class="room-footer">
+          <div class="muted">
+            Tip: while facing, click / Enter a card to resolve it (3 total). The
+            last card carries forward.
+          </div>
+        </div>
+      </section>
+
+      <!-- Action Log -->
+      <section class="log" aria-label="Action log">
+        <div class="log-header">
+          <h2>Action Log</h2>
+          <button id="btnClearLog" class="btn btn-ghost btn-sm" type="button">
+            Clear
+          </button>
+        </div>
+        <div
+          id="logList"
+          class="log-list"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions text"
+        >
+          <!-- log items injected -->
+        </div>
+      </section>
+
+      <!-- Debug panel (hidden by default) -->
+      <aside id="debugPanel" class="debug" hidden aria-label="Debug panel">
+        <div class="debug-row">
+          <div class="debug-kv">
+            <div class="muted">Seed</div>
+            <div id="seedText" class="mono">—</div>
+          </div>
+          <div class="debug-kv">
+            <div class="muted">Dungeon order</div>
+            <div class="mono" id="deckOrderText">Hidden</div>
+          </div>
+        </div>
+        <div class="debug-actions">
+          <label class="toggle">
+            <input id="toggleDeckOrder" type="checkbox" />
+            <span>Show remaining deck order</span>
+          </label>
+        </div>
+        <pre id="deckOrderPre" class="debug-pre" hidden></pre>
+      </aside>
+    </main>
+
+    <!-- Help Modal -->
+    <dialog id="helpModal" class="modal" aria-labelledby="helpTitle">
+      <form method="dialog" class="modal-inner">
+        <div class="modal-head">
+          <h2 id="helpTitle">How to play Scoundrel</h2>
+          <button
+            class="btn btn-ghost btn-sm"
+            value="close"
+            aria-label="Close help"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <section class="rules">
+            <h3>Goal</h3>
+            <p>
+              Survive the dungeon. You win when the dungeon deck is cleared. You
+              lose when your health reaches 0. Score is your remaining health on
+              a win, or a negative score on a loss.
+            </p>
+
+            <h3>Deck</h3>
+            <ul>
+              <li>
+                <strong>Monsters</strong>: all ♣ and ♠ (2–10, J=11, Q=12, K=13,
+                A=14)
+              </li>
+              <li><strong>Weapons</strong>: ♦ 2–10</li>
+              <li><strong>Potions</strong>: ♥ 2–10</li>
+            </ul>
+
+            <h3>Room loop</h3>
+            <ol>
+              <li>Draw until up to 4 cards are visible (the Room).</li>
+              <li>
+                Choose one:
+                <ul>
+                  <li>
+                    <strong>Avoid</strong>: put all visible cards to the bottom
+                    of the deck in order (cannot avoid twice in a row).
+                  </li>
+                  <li>
+                    <strong>Face</strong>: resolve <strong>3</strong> of the
+                    visible cards in any order. The 4th carries forward to the
+                    next Room.
+                  </li>
+                </ul>
+              </li>
+            </ol>
+
+            <h3>Resolving cards</h3>
+            <ul>
+              <li>
+                <strong>Weapon (♦)</strong>: Equip immediately, discarding your
+                old weapon and its defeated monster stack. Weapon history
+                resets.
+              </li>
+              <li>
+                <strong>Potion (♥)</strong>: Heal by its value (max 20). Only
+                <strong>one potion per Room</strong> can heal; extra potions are
+                discarded without effect.
+              </li>
+              <li>
+                <strong>Monster (♣/♠)</strong>:
+                <ul>
+                  <li>
+                    <strong>Bare-handed</strong>: take damage equal to its full
+                    value.
+                  </li>
+                  <li>
+                    <strong>With weapon</strong>: you may use your weapon
+                    <em>only if</em> the monster’s value is ≤ your weapon’s
+                    <strong>last defeated monster value</strong> (non-increasing
+                    sequence). Damage = monster − weapon (min 0). If damage ≤ 0,
+                    the monster is defeated and added to the weapon stack.
+                  </li>
+                </ul>
+              </li>
+            </ul>
+
+            <h3>Worked example (weapon rule)</h3>
+            <p class="callout">
+              If you defeat a 9 with your weapon, your “last defeated” becomes
+              9. Next, you can only use that weapon against monsters ≤ 9. If a
+              10 appears, you can still fight it bare-handed (take 10), or equip
+              a new weapon if available.
+            </p>
+          </section>
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-primary" value="close">Got it</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Endgame Modal -->
+    <dialog id="endModal" class="modal" aria-labelledby="endTitle">
+      <form method="dialog" class="modal-inner">
+        <div class="modal-head">
+          <h2 id="endTitle">Run complete</h2>
+          <button
+            class="btn btn-ghost btn-sm"
+            value="close"
+            aria-label="Close summary"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="endgrid">
+            <div class="endcard">
+              <div class="muted">Outcome</div>
+              <div id="endOutcome" class="endbig">—</div>
+            </div>
+            <div class="endcard">
+              <div class="muted">Score</div>
+              <div id="endScore" class="endbig mono">—</div>
+            </div>
+            <div class="endcard">
+              <div class="muted">Health</div>
+              <div id="endHealth" class="endbig mono">—</div>
+            </div>
+          </div>
+          <p class="muted" id="endExplain"></p>
+        </div>
+        <div class="modal-foot">
+          <button
+            id="btnEndRestart"
+            class="btn btn-secondary"
+            value="close"
+            type="button"
+          >
+            Restart
+          </button>
+          <button
+            id="btnEndNew"
+            class="btn btn-primary"
+            value="close"
+            type="button"
+          >
+            New Game
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
