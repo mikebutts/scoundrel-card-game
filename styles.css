@@ -11,7 +11,6 @@
   --warn: #ffb547;
   --bad: #ff5c7a;
 
-  --card: rgba(255, 255, 255, 0.07);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   --radius: 16px;
 
@@ -21,6 +20,13 @@
     Arial, "Apple Color Emoji", "Segoe UI Emoji";
 
   --focus: 0 0 0 3px rgba(124, 92, 255, 0.4);
+
+  /* Real playing card ratio: 2.5" x 3.5" => 5:7 */
+  --card-ar: 5 / 7;
+
+  /* Card size clamps so they fit most screens without scrolling */
+  --card-w: clamp(132px, 18vw, 170px); /* width */
+  --gap: 12px;
 }
 
 * {
@@ -85,7 +91,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: 12px 16px; /* slightly tighter */
   border-bottom: 1px solid var(--border);
   background: rgba(0, 0, 0, 0.18);
   backdrop-filter: blur(10px);
@@ -100,8 +106,8 @@ a {
   align-items: center;
 }
 .brand-mark {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   background: var(--panel);
@@ -127,10 +133,10 @@ a {
 .app {
   width: min(1100px, 100%);
   margin: 0 auto;
-  padding: 16px;
+  padding: 14px 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px; /* tighter vertical rhythm */
 }
 
 .hud {
@@ -242,7 +248,7 @@ a {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px;
+  padding: 10px 12px; /* tighter */
   box-shadow: var(--shadow);
 }
 .control-row {
@@ -258,7 +264,7 @@ a {
   margin: 0 2px;
 }
 .control-hint {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 13px;
 }
 
@@ -322,13 +328,13 @@ a {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px;
+  padding: 10px 12px; /* tighter to fit */
   box-shadow: var(--shadow);
 }
 .room-header {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-start;
   flex-wrap: wrap;
 }
@@ -357,27 +363,41 @@ a {
   font-size: 13px;
 }
 
+/* >>> Fit cards on page: prefer 4-up earlier, reduce gap */
 .room-grid {
-  margin-top: 12px;
+  margin-top: 10px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--gap);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-@media (min-width: 740px) {
+
+/* On smaller screens, fall back to 2-up so cards stay readable */
+@media (max-width: 720px) {
+  :root {
+    --gap: 10px;
+    --card-w: clamp(130px, 44vw, 170px);
+  }
   .room-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .room-footer {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 12px;
 }
 
 /* Cards */
 .card {
   position: relative;
-  height: 170px;
+  width: 100%;
+  max-width: var(--card-w);
+  margin-inline: auto;
+
+  /* Real card dimensions via aspect-ratio (5:7) */
+  aspect-ratio: var(--card-ar);
+  height: auto;
+
   border-radius: 18px;
   border: 1px solid var(--border);
   background: rgba(0, 0, 0, 0.15);
@@ -409,7 +429,7 @@ a {
   height: 100%;
   position: relative;
   transform-style: preserve-3d;
-  transition: transform 450ms ease;
+  transition: transform 420ms ease;
 }
 .card.is-faceup .card-inner {
   transform: rotateY(180deg);
@@ -418,34 +438,38 @@ a {
 .card-face {
   position: absolute;
   inset: 0;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   backface-visibility: hidden;
+  border-radius: 18px;
+  overflow: hidden;
 }
 
 .card-front {
   transform: rotateY(180deg);
-  background: rgba(255, 255, 255, 0.06);
 }
-.card-back {
-  background: radial-gradient(
-      250px 150px at 20% 20%,
-      rgba(124, 92, 255, 0.25),
-      transparent 60%
-    ),
-    radial-gradient(
-      250px 160px at 80% 80%,
-      rgba(39, 215, 167, 0.18),
-      transparent 60%
-    ),
-    rgba(255, 255, 255, 0.05);
+
+/* ---------- Card Image Layers ---------- */
+.card-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: contrast(1.05) saturate(1.05);
 }
-.card-back .back-mark {
-  font-size: 44px;
-  opacity: 0.95;
-  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.25));
+
+/* More compact overlay so text doesn't cover art too much */
+.card-overlay {
+  position: absolute;
+  inset: 0;
+  padding: 10px; /* smaller than before */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.45),
+    rgba(0, 0, 0, 0.06),
+    rgba(0, 0, 0, 0.55)
+  );
 }
 
 .card-top {
@@ -455,32 +479,37 @@ a {
   gap: 10px;
 }
 .card-type {
-  font-size: 12px;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 .card-badge {
   font-family: var(--mono);
-  padding: 6px 10px;
+  padding: 5px 9px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+  font-size: 12px;
 }
 
 .card-mid {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .card-name {
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 900;
+  text-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 .card-desc {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.35;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.25;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .card-footer {
@@ -489,38 +518,31 @@ a {
   align-items: flex-end;
 }
 .card-suit {
-  font-size: 18px;
-  opacity: 0.9;
+  font-size: 16px;
+  opacity: 0.92;
+  text-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 .card-index {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
-/* Distinct card themes */
-.theme-monster .card-front {
-  background: radial-gradient(
-      280px 160px at 20% 20%,
-      rgba(255, 92, 122, 0.2),
-      transparent 60%
-    ),
-    rgba(255, 255, 255, 0.06);
+.back-mark {
+  font-size: 40px;
+  opacity: 0.95;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.25));
 }
-.theme-weapon .card-front {
-  background: radial-gradient(
-      280px 160px at 20% 20%,
-      rgba(124, 92, 255, 0.22),
-      transparent 60%
-    ),
-    rgba(255, 255, 255, 0.06);
+
+/* Distinct card themes (subtle edge glow) */
+.theme-monster {
+  border-color: rgba(255, 92, 122, 0.45);
 }
-.theme-potion .card-front {
-  background: radial-gradient(
-      280px 160px at 20% 20%,
-      rgba(39, 215, 167, 0.18),
-      transparent 60%
-    ),
-    rgba(255, 255, 255, 0.06);
+.theme-weapon {
+  border-color: rgba(124, 92, 255, 0.45);
+}
+.theme-potion {
+  border-color: rgba(39, 215, 167, 0.45);
 }
 
 .card .glow {
@@ -550,7 +572,7 @@ a {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px;
+  padding: 10px 12px; /* tighter */
   box-shadow: var(--shadow);
 }
 .log-header {
@@ -565,7 +587,7 @@ a {
 }
 .log-list {
   margin-top: 10px;
-  max-height: 240px;
+  max-height: 220px; /* slightly shorter to help room fit */
   overflow: auto;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.1);

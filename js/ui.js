@@ -63,6 +63,61 @@ export function createUI(root = document) {
   };
 }
 
+/* ================= CARD ART SYSTEM =================
+   - Images live in /images
+   - Multiple variants chosen stable per card (card.id hashed)
+==================================================== */
+
+const IMG_BASE = "./images/";
+
+const ART = {
+  back: ["deck.jpg"],
+  spade: ["spade-1.jpg", "spade-2.jpg", "spade-3.jpg"],
+  club: ["club-1.jpg", "club-2.jpg", "club-3.jpg"],
+  diamond: ["diamond-1.jpg", "diamond-2.jpg", "diamond-3.jpg"],
+  heart: ["heart.jpg"],
+};
+
+const artCache = new Map();
+
+function hashToIndex(str, max) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+  }
+  return Math.abs(h) % max;
+}
+
+function getCardArt(card) {
+  if (artCache.has(card.id)) return artCache.get(card.id);
+
+  let key;
+  switch (card.suit) {
+    case "♠":
+      key = "spade";
+      break;
+    case "♣":
+      key = "club";
+      break;
+    case "♦":
+      key = "diamond";
+      break;
+    case "♥":
+      key = "heart";
+      break;
+    default:
+      key = "back";
+  }
+
+  const list = ART[key] || ART.back;
+  const idx = list.length === 1 ? 0 : hashToIndex(card.id, list.length);
+  const src = IMG_BASE + list[idx];
+
+  artCache.set(card.id, src);
+  return src;
+}
+
 export function render(ui, state, view) {
   const { els } = ui;
 
@@ -147,7 +202,6 @@ function renderRoom(ui, state, view) {
   const room = state.room.slice(0);
   const totalSlots = 4;
 
-  // Render existing cards
   room.forEach((card, i) => {
     const t = cardType(card);
     const theme =
@@ -160,7 +214,7 @@ function renderRoom(ui, state, view) {
       t === "monster" ? "Monster" : t === "weapon" ? "Weapon" : "Potion";
     const label = `${readableName} ${cardShort(card)}`;
 
-    const isClickable = state.mode === "FACING" && view.canResolve; // during facing, any card can be chosen
+    const isClickable = state.mode === "FACING" && view.canResolve;
     const disabled = !isClickable || state.mode === "ENDED";
 
     const wrap = document.createElement("div");
@@ -176,45 +230,53 @@ function renderRoom(ui, state, view) {
     btn.dataset.cardId = card.id;
     btn.setAttribute("aria-label", isClickable ? `Resolve ${label}` : label);
 
-    // Flip structure
     const inner = document.createElement("div");
     inner.className = "card-inner";
 
     const back = document.createElement("div");
     back.className = "card-face card-back";
-    back.innerHTML = `
-      <div class="card-top">
-        <div class="card-type">Dungeon</div>
-        <div class="card-badge mono">?</div>
-      </div>
-      <div class="card-mid">
-        <div class="back-mark" aria-hidden="true">🜂</div>
-        <div class="card-desc">Tap to reveal</div>
-      </div>
-      <div class="card-footer">
-        <div class="card-suit" aria-hidden="true">✦</div>
-        <div class="card-index">#${i + 1}</div>
-      </div>
-    `;
 
     const front = document.createElement("div");
     front.className = "card-face card-front";
-    const valueLabel = `${suitSymbol(card.suit)}${rankLabel(card.value)}`;
 
+    const backImg = IMG_BASE + ART.back[0];
+    const frontImg = getCardArt(card);
+    const valueLabel = `${suitSymbol(card.suit)}${rankLabel(card.value)}`;
     const desc = describeCard(card);
 
+    back.innerHTML = `
+      <div class="card-bg" style="background-image:url('${backImg}')"></div>
+      <div class="card-overlay">
+        <div class="card-top">
+          <div class="card-type">Dungeon</div>
+          <div class="card-badge mono">?</div>
+        </div>
+        <div class="card-mid">
+          <div class="back-mark" aria-hidden="true">🜂</div>
+          <div class="card-desc">Tap to reveal</div>
+        </div>
+        <div class="card-footer">
+          <div class="card-suit" aria-hidden="true">✦</div>
+          <div class="card-index">#${i + 1}</div>
+        </div>
+      </div>
+    `;
+
     front.innerHTML = `
-      <div class="card-top">
-        <div class="card-type">${readableName}</div>
-        <div class="card-badge">${valueLabel}</div>
-      </div>
-      <div class="card-mid">
-        <div class="card-name">${valueLabel}</div>
-        <div class="card-desc">${desc}</div>
-      </div>
-      <div class="card-footer">
-        <div class="card-suit" aria-hidden="true">${suitSymbol(card.suit)}</div>
-        <div class="card-index">Room</div>
+      <div class="card-bg" style="background-image:url('${frontImg}')"></div>
+      <div class="card-overlay">
+        <div class="card-top">
+          <div class="card-type">${readableName}</div>
+          <div class="card-badge">${valueLabel}</div>
+        </div>
+        <div class="card-mid">
+          <div class="card-name">${valueLabel}</div>
+          <div class="card-desc">${desc}</div>
+        </div>
+        <div class="card-footer">
+          <div class="card-suit" aria-hidden="true">${card.suit}</div>
+          <div class="card-index">Room</div>
+        </div>
       </div>
     `;
 
@@ -230,7 +292,6 @@ function renderRoom(ui, state, view) {
     els.roomGrid.appendChild(wrap);
   });
 
-  // Render empty slots
   for (let i = room.length; i < totalSlots; i++) {
     const empty = document.createElement("div");
     empty.className = "card is-disabled";
@@ -245,12 +306,10 @@ function renderRoom(ui, state, view) {
 
 function describeCard(card) {
   const t = cardType(card);
-  if (t === "weapon") {
+  if (t === "weapon")
     return "Equip immediately. Resets weapon history; old stack is discarded.";
-  }
-  if (t === "potion") {
+  if (t === "potion")
     return "Heals up to 20. Only one potion can heal per Room.";
-  }
   return "Fight it. Weapon damage is monster − weapon (min 0).";
 }
 
@@ -266,7 +325,6 @@ export function renderLog(ui, items) {
     `;
     els.logList.appendChild(div);
   }
-  // Scroll to bottom
   els.logList.scrollTop = els.logList.scrollHeight;
 }
 
@@ -312,7 +370,6 @@ export function renderDebug(ui, state, showDeckOrder) {
   }
 }
 
-// Basic HTML escaping for log text safety
 function escapeHtml(str) {
   return String(str)
     .replaceAll("&", "&amp;")
